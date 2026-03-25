@@ -1,0 +1,99 @@
+<!-- Drop this into Framer via Site Settings → Custom Code → End of <head> -->
+
+<style>
+  * { cursor: none !important; }
+
+  #cursor-dot {
+    position: fixed;
+    width: 8px;
+    height: 8px;
+    background: #000;
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 10000;
+    transform: translate(-50%, -50%);
+    top: 0;
+    left: 0;
+  }
+
+  #cursor-trail {
+    position: fixed;
+    top: 0;
+    left: 0;
+    pointer-events: none;
+    z-index: 9999;
+  }
+</style>
+
+<canvas id="cursor-trail"></canvas>
+<div id="cursor-dot"></div>
+
+<script>
+  (function () {
+    const canvas = document.getElementById('cursor-trail');
+    const ctx    = canvas.getContext('2d');
+    const dot    = document.getElementById('cursor-dot');
+
+    function resize() {
+      canvas.width  = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    resize();
+    window.addEventListener('resize', resize);
+
+    let mouseX = window.innerWidth  / 2;
+    let mouseY = window.innerHeight / 2;
+
+    document.addEventListener('mousemove', function (e) {
+      mouseX = e.clientX;
+      mouseY = e.clientY;
+    });
+
+    // History of lagging positions that form the tail
+    const HISTORY = 28;
+    const history = [];
+    for (let i = 0; i < HISTORY; i++) {
+      history.push({ x: mouseX, y: mouseY });
+    }
+
+    let lagX = mouseX;
+    let lagY = mouseY;
+
+    function lerp(a, b, t) { return a + (b - a) * t; }
+
+    function tick() {
+      // Dot snaps exactly to cursor
+      dot.style.left = mouseX + 'px';
+      dot.style.top  = mouseY + 'px';
+
+      // Lag head trails behind
+      lagX = lerp(lagX, mouseX, 0.16);
+      lagY = lerp(lagY, mouseY, 0.16);
+
+      history.push({ x: lagX, y: lagY });
+      history.shift();
+
+      // Clear each frame — no smear buildup
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Draw tail — same dot size, fading opacity, soft blur
+      ctx.filter = 'blur(3px)';
+
+      for (let i = 0; i < HISTORY; i++) {
+        var t     = i / HISTORY;
+        var alpha = t * t * 0.55;
+        var p     = history[i];
+
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(0, 0, 0, ' + alpha.toFixed(3) + ')';
+        ctx.fill();
+      }
+
+      ctx.filter = 'none';
+      requestAnimationFrame(tick);
+    }
+
+    tick();
+  })();
+</script>
